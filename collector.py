@@ -9,7 +9,7 @@ from typing import Dict, List
 import asyncio
 
 
-class LoxoneState():
+class LoxoneState:
     state: ControlState
     value = None
 
@@ -43,7 +43,7 @@ class LoxoneCollector:
     def set_on_update(self, callback):
         self.__on_update = callback
 
-    def __get_state_map(self, structure):
+    def __get_state_map(self, structure, allowed_states: List[str]):
         room_map = {uuid: Room(uuid, r["name"]) for uuid, r in structure["rooms"].items()}
         category_map = {uuid: Category(uuid, c["name"], type=c["type"]) for uuid, c in structure["cats"].items()}
         controls = [
@@ -52,7 +52,7 @@ class LoxoneCollector:
             uuid, c in
             structure["controls"].items()]
 
-        allowed_states = ["tempActual", "activeMoodsNum", "humidityActual", "position"]
+        # allowed_states = ["tempActual", "activeMoodsNum", "humidityActual", "position", "value"]
 
         return {state.uuid: state for control in controls for state in control.states if state.name in allowed_states}
 
@@ -86,7 +86,7 @@ class LoxoneCollector:
         #                 if state is not None:
         #                     print(f"State {state.name} in {state.control.room.name} = ", value)
 
-    def load_structure_file(self):
+    def load_structure_file(self, metric_names: List[str]):
         token = LoxoneToken(self.__host)
         token.acquire(self.__username, self.__password)
 
@@ -102,7 +102,7 @@ class LoxoneCollector:
 
         structure_data = structure_file.read_text(encoding="utf-8")
         structure = json.loads(structure_data)
-        self.__state_map = self.__get_state_map(structure)
+        self.__state_map = self.__get_state_map(structure, metric_names)
 
     async def start(self):
         ws_api = LoxWs()

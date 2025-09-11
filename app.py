@@ -1,12 +1,12 @@
+import threading, os, asyncio
 from flask import Flask
 from prometheus_client.metrics import MetricWrapperBase
-
 from collector import LoxoneCollector, LoxoneState
-import asyncio
-from prometheus_client import generate_latest, CONTENT_TYPE_LATEST, CollectorRegistry, Gauge, Enum, Summary
-import threading
+from prometheus_client import generate_latest, CONTENT_TYPE_LATEST, CollectorRegistry, Gauge
 from typing import Dict
-import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 registry = CollectorRegistry()
 
@@ -16,7 +16,7 @@ data_lock = threading.Lock()
 
 
 def simple_gauge(name: str, documentation: str = ""):
-    return Gauge(name, documentation, labelnames=["roomName", "control", "category"], registry=registry)
+    return Gauge("loxone_" + name, documentation, labelnames=["roomName", "control", "category"], registry=registry)
 
 
 metrics: Dict[str, MetricWrapperBase] = {
@@ -24,6 +24,8 @@ metrics: Dict[str, MetricWrapperBase] = {
     "activeMoodsNum": simple_gauge("activeMoodsNum", "Active mood number of the lighting controller"),
     "humidityActual": simple_gauge("humidityActual", "Current humidity by a sensor"),
     "position": simple_gauge("position", "Position of a jalousie in the room"),
+    "value": simple_gauge("value"),
+    "active": simple_gauge("active")
 }
 
 
@@ -34,9 +36,9 @@ def get_metrics():
 
 async def collector_worker():
     collector = LoxoneCollector(
-        os.environ.get("HOST"),
-        os.environ.get("USERNAME"),
-        os.environ.get("PASSWORD"),
+        os.environ.get("LOXONE_HOST"),
+        os.environ.get("LOXONE_USER"),
+        os.environ.get("LOXONE_PASS"),
     )
 
     def handle_data_update(incoming_data: Dict[str, LoxoneState]):
@@ -52,7 +54,7 @@ async def collector_worker():
                     ).set(va.value)
 
     collector.set_on_update(handle_data_update)
-    collector.load_structure_file()
+    collector.load_structure_file(list(metrics.keys()))
 
     await collector.start()
 
